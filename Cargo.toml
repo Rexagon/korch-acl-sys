@@ -1,10 +1,11 @@
 [package]
 name = "korch-acl-sys"
 description = "ACL bindings for the Korch game engine"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/Rexagon/korch-acl-sys.git"
+include = ["/build.rs", "/src", "/acl/includes/acl", "/acl/external/rtm/includes/rtm"]
 
 [dependencies]
 

@@ -8,6 +8,10 @@ fn main() {
         .include("acl/external/rtm/includes")
         .opt_level(3);
 
+    if cfg!(feature = "compression") {
+        build.define("FEATURE_COMPRESSION", None);
+    }
+
     if build.get_compiler().is_like_msvc() {
         build.flag("/fp:precise").define("ACL_USE_POPCOUNT", None);
     } else {
