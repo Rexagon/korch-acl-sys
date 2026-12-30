@@ -1,0 +1,10 @@
+.zed/
+.vscode/
+.idea/
+
+.codex
+
+/.cargo
+/.cache
+/target
+/build
