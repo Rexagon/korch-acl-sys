@@ -43,8 +43,9 @@ pub mod compression {
     use super::AclTransform;
 
     #[repr(C)]
-    #[derive(Clone, Copy, Debug)]
+    #[derive(Clone, Copy, Debug, PartialEq)]
     pub struct AclJointDesc {
+        /// Parent index or [`u32::MAX`] if none.
         pub parent_index: u32,
         pub precision: f32,
         pub shell_distance: f32,
@@ -55,19 +56,56 @@ pub mod compression {
         _private: [u8; 0],
     }
 
+    bitflags::bitflags! {
+        #[repr(C)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub struct AclCompressionFlags: u32 {
+            const OPTIMIZE_LOOPS = 1 << 0;
+            const STRIP_TRIVIAL = 1 << 1;
+            const LOSSY_PREPROCESS = 1 << 2;
+        }
+    }
+
+    #[repr(u32)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum AclCompressionLevel {
+        Lowest = 0,
+        Low = 1,
+        Medium = 2,
+        High = 3,
+        Highest = 4,
+        Auto = u32::MAX,
+    }
+
     #[repr(C)]
-    pub struct AclCompressClipParams {
-        pub joints: *const AclJointDesc,
-        pub joint_count: u32,
-        pub samples: *const AclTransform,
-        pub sample_count: usize,
-        pub samples_per_joint: u32,
-        pub sample_rate: f32,
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub struct AclCompressionConfig {
+        pub flags: AclCompressionFlags,
+        pub level: AclCompressionLevel,
+        pub keyframe_stripping_threshold: f32,
+        pub keyframe_stripping_proportion: f32,
+    }
+
+    impl Default for AclCompressionConfig {
+        fn default() -> Self {
+            Self {
+                flags: AclCompressionFlags::empty(),
+                level: AclCompressionLevel::Auto,
+                keyframe_stripping_threshold: 0.0,
+                keyframe_stripping_proportion: 0.0,
+            }
+        }
     }
 
     unsafe extern "C" {
         pub fn acl_compress_clip(
-            params: AclCompressClipParams,
+            joints: *const AclJointDesc,
+            joint_count: u32,
+            samples: *const AclTransform,
+            sample_count: usize,
+            samples_per_joint: u32,
+            sample_rate: f32,
+            config: *const AclCompressionConfig,
             out_clip: *mut *mut AclClip,
             error: *mut c_char,
             error_capacity: usize,

@@ -8,6 +8,7 @@
 #include <rtm/quatf.h>
 #include <rtm/vector4f.h>
 
+#include "acl/compression/compression_level.h"
 #include "acl/core/track_types.h"
 
 #ifdef FEATURE_COMPRESSION
@@ -182,7 +183,13 @@ struct AclClip {
 };
 
 
-int32_t acl_compress_clip(const AclCompressClipParams* params,
+int32_t acl_compress_clip(const AclJointDesc* joints,
+                          uint32_t joint_count,
+                          const AclTransform* samples,
+                          size_t sample_count,
+                          uint32_t samples_per_joint,
+                          float sample_rate,
+                          const AclCompressClipParams* config,
                           AclClip** out_clip,
                           char* error,
                           size_t error_capacity)
@@ -192,13 +199,12 @@ int32_t acl_compress_clip(const AclCompressClipParams* params,
 
     *out_clip = nullptr;
 
-    if (params == nullptr || params->joints == nullptr || params->samples == nullptr ||
-        params->joint_count == 0 || params->samples_per_joint == 0 || !std::isfinite(params->sample_rate) ||
-        params->sample_rate <= 0.0f) {
+    if (config == nullptr || joints == nullptr || samples == nullptr || joint_count == 0 ||
+        samples_per_joint == 0 || !std::isfinite(sample_rate) || sample_rate <= 0.0f) {
         return fail(error, error_capacity, "Invalid clip");
     }
 
-    if (uint64_t(params->joint_count) * params->samples_per_joint != params->sample_count) {
+    if (uint64_t(joint_count) * samples_per_joint != sample_count) {
         return fail(error, error_capacity, "Invalid sample count");
     }
 
@@ -207,10 +213,10 @@ int32_t acl_compress_clip(const AclCompressClipParams* params,
         auto& allocator = clip->allocator;
 
         // One transform track per joint.
-        acl::track_array_vqvf tracks(allocator, params->joint_count);
+        acl::track_array_vqvf tracks(allocator, joint_count);
 
-        for (uint32_t j = 0; j < params->joint_count; ++j) {
-            const AclJointDesc& joint = params->joints[j];
+        for (uint32_t j = 0; j < joint_count; ++j) {
+            const AclJointDesc& joint = joints[j];
 
             // Require topological order.
             if (joint.parent_index != UINT32_MAX && joint.parent_index >= j) {
@@ -230,38 +236,66 @@ int32_t acl_compress_clip(const AclCompressClipParams* params,
             desc.default_value = rtm::vqv_identity();
 
             // Allocate uncompressed samples for this joint.
-            acl::track_vqvf track = acl::track_vqvf::make_reserve(desc,
-                                                                  allocator,
-                                                                  params->samples_per_joint,
-                                                                  params->sample_rate);
+            acl::track_vqvf track =
+                acl::track_vqvf::make_reserve(desc, allocator, samples_per_joint, sample_rate);
 
-            for (uint32_t s = 0; s < params->samples_per_joint; ++s) {
-                const size_t index = size_t(j) * params->samples_per_joint + s;
+            for (uint32_t s = 0; s < samples_per_joint; ++s) {
+                const size_t index = size_t(j) * samples_per_joint + s;
 
-                if (!valid_transform(params->samples[index])) {
+                if (!valid_transform(samples[index])) {
                     return fail(error, error_capacity, "Invalid transform sample");
                 }
 
-                track[s] = to_rtm(params->samples[index]);
+                track[s] = to_rtm(samples[index]);
             }
 
             tracks[j] = std::move(track);
         }
 
-        // Preprocess using default settings (for now).
+        // Preprocess.
         acl::pre_process_settings_t pre_process_settings;
         pre_process_settings.actions = acl::pre_process_actions::recommended;
         pre_process_settings.precision_policy = acl::pre_process_precision_policy::lossless;
+        pre_process_settings.precision_policy = (config->flags & ACL_LOSSY_PREPROCESS) != 0
+                                                    ? acl::pre_process_precision_policy::lossy
+                                                    : acl::pre_process_precision_policy::lossless;
 
         auto result = acl::pre_process_track_list(allocator, pre_process_settings, tracks);
         if (result.any()) {
             return fail(error, error_capacity, result.c_str());
         }
 
-        // Compress using default settings (for now).
+        // Compress.
         acl::compression_settings settings = acl::get_default_compression_settings();
-        settings.level = acl::compression_level8::medium;
-        settings.optimize_loops = false;  // TODO
+        switch (config->level) {
+            case 0:
+                settings.level = acl::compression_level8::lowest;
+                break;
+            case 1:
+                settings.level = acl::compression_level8::low;
+                break;
+            case 2:
+                settings.level = acl::compression_level8::medium;
+                break;
+            case 3:
+                settings.level = acl::compression_level8::high;
+                break;
+            case 4:
+                settings.level = acl::compression_level8::highest;
+                break;
+            case UINT32_MAX:
+                settings.level = acl::compression_level8::automatic;
+                break;
+            default:
+                return fail(error, error_capacity, "Invalid compression level");
+        }
+        settings.optimize_loops = (config->flags & ACL_OPTIMIZE_LOOPS) != 0;
+        settings.keyframe_stripping.strip_trivial = (config->flags & ACL_STRIP_TRIVIAL) != 0;
+        settings.keyframe_stripping.threshold = config->keyframe_stripping_threshold;
+        settings.keyframe_stripping.proportion = config->keyframe_stripping_proportion;
+        if (auto settings_result = settings.is_valid(); settings_result.any()) {
+            return fail(error, error_capacity, settings_result.c_str());
+        }
 
         acl::output_stats stats{};
         result = acl::compress_track_list(allocator, tracks, settings, clip->tracks, stats);

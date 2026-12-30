@@ -30,13 +30,17 @@ typedef struct AclJointDesc {
     float shell_distance;
 } AclJointDesc;
 
+enum AclCompressionFlags {
+    ACL_OPTIMIZE_LOOPS = 1 << 0,
+    ACL_STRIP_TRIVIAL = 1 << 1,
+    ACL_LOSSY_PREPROCESS = 1 << 2,
+};
+
 typedef struct AclCompressClipParams {
-    const AclJointDesc* joints;
-    uint32_t joint_count;
-    const AclTransform* samples;
-    size_t sample_count;
-    uint32_t samples_per_joint;
-    float sample_rate;
+    uint32_t flags;
+    uint32_t level;
+    float keyframe_stripping_threshold;
+    float keyframe_stripping_proportion;
 } AclCompressClipParams;
 
 #endif  // FEATURE_COMPRESSION
@@ -54,7 +58,13 @@ void acl_context_destroy(AclContext* context);
 
 #ifdef FEATURE_COMPRESSION
 
-int32_t acl_compress_clip(const AclCompressClipParams* params,
+int32_t acl_compress_clip(const AclJointDesc* joints,
+                          uint32_t joint_count,
+                          const AclTransform* samples,
+                          size_t sample_count,
+                          uint32_t samples_per_joint,
+                          float sample_rate,
+                          const AclCompressClipParams* config,
                           AclClip** out_clip,
                           char* error,
                           size_t error_capacity);
