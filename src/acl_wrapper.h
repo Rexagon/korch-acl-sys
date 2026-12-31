@@ -6,10 +6,10 @@
 #define ACL_OK 0
 #define ACL_ERR 1
 
-typedef struct AclTransform {
+typedef struct alignas(16) AclTransform {
+    float translation[4];
     float rotation[4];
-    float translation[3];
-    float scale[3];
+    float scale[4];
 } AclTransform;
 
 typedef struct AclContext AclContext;

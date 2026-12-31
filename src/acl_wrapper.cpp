@@ -78,17 +78,17 @@ struct PoseWriter : acl::track_writer {
     {
     }
 
+    void RTM_SIMD_CALL write_translation(uint32_t track_index, rtm::vector4f_arg0 translation)
+    {
+        rtm::vector_store(translation, transforms[track_index].translation);
+    }
     void RTM_SIMD_CALL write_rotation(uint32_t track_index, rtm::quatf_arg0 rotation)
     {
         rtm::quat_store(rotation, transforms[track_index].rotation);
     }
-    void RTM_SIMD_CALL write_translation(uint32_t track_index, rtm::vector4f_arg0 translation)
-    {
-        rtm::vector_store3(translation, transforms[track_index].translation);
-    }
     void RTM_SIMD_CALL write_scale(uint32_t track_index, rtm::vector4f_arg0 scale)
     {
-        rtm::vector_store3(scale, transforms[track_index].scale);
+        rtm::vector_store(scale, transforms[track_index].scale);
     }
 
     ACL_NO_DISCARD static constexpr acl::default_sub_track_mode get_default_scale_mode()
@@ -293,6 +293,7 @@ int32_t acl_compress_clip(const AclJointDesc* joints,
         settings.keyframe_stripping.strip_trivial = (config->flags & ACL_STRIP_TRIVIAL) != 0;
         settings.keyframe_stripping.threshold = config->keyframe_stripping_threshold;
         settings.keyframe_stripping.proportion = config->keyframe_stripping_proportion;
+        settings.transform_runtime_type = acl::transform_runtime_type_t::vqvf;
         if (auto settings_result = settings.is_valid(); settings_result.any()) {
             return fail(error, error_capacity, settings_result.c_str());
         }

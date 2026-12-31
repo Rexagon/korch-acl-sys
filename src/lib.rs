@@ -1,9 +1,9 @@
-#[repr(C)]
+#[repr(C, align(16))]
 #[derive(Clone, Copy, Debug)]
 pub struct AclTransform {
+    pub translation: [f32; 4],
     pub rotation: [f32; 4],
-    pub translation: [f32; 3],
-    pub scale: [f32; 3],
+    pub scale: [f32; 4],
 }
 
 #[repr(C)]
