@@ -229,7 +229,7 @@ int32_t acl_compress_clip(const AclJointDesc* joints,
             }
 
             acl::track_desc_transformf desc;
-            desc.output_index = j;
+            desc.output_index = joint.output_index;
             desc.parent_index = joint.parent_index;
             desc.precision = joint.precision;
             desc.shell_distance = joint.shell_distance;

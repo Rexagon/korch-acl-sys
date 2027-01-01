@@ -45,6 +45,9 @@ pub mod compression {
     #[repr(C)]
     #[derive(Clone, Copy, Debug, PartialEq)]
     pub struct AclJointDesc {
+        /// Output track index or [`u32::MAX`] to skip.
+        /// NOTE: Skipped tracks are still needed for precision error computation.
+        pub output_index: u32,
         /// Parent index or [`u32::MAX`] if none.
         pub parent_index: u32,
         pub precision: f32,

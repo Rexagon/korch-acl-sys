@@ -25,6 +25,7 @@ typedef struct AclClipInfo {
 typedef struct AclClip AclClip;
 
 typedef struct AclJointDesc {
+    uint32_t output_index;
     uint32_t parent_index;
     float precision;
     float shell_distance;
